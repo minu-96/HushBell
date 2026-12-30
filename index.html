@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#14110f">
+  <title>쉿, 방울아</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:,">
+</head>
+<body>
+  <main id="app">
+    <section id="start" class="screen" hidden>
+      <div class="art" id="start-art"></div>
+      <div class="story" id="start-lines"></div>
+      <div class="stack" id="start-buttons"></div>
+    </section>
+
+    <section id="room" class="screen" hidden>
+      <header>
+        <div id="number"></div>
+        <svg id="ring" viewBox="0 0 96 48" aria-hidden="true"></svg>
+        <button id="menu-button" class="icon-only" type="button"></button>
+      </header>
+      <div id="play">
+        <svg id="board"></svg>
+      </div>
+      <nav>
+        <div class="row">
+          <div class="slot"><button id="b-whistle" type="button"></button></div>
+          <div class="slot"><button id="b-stone" type="button"></button></div>
+          <div class="slot right"><button id="b-wait" type="button"></button></div>
+        </div>
+        <div class="row">
+          <button id="b-undo" class="low wide" type="button"></button>
+          <button id="b-restart" class="low" type="button"></button>
+        </div>
+      </nav>
+    </section>
+
+    <section id="cat" class="screen" hidden>
+      <div class="art" id="cat-art"></div>
+      <div class="story" id="cat-lines"></div>
+    </section>
+
+    <section id="end" class="screen" hidden>
+      <div class="art" id="end-art"></div>
+      <div class="story" id="end-counts"></div>
+      <div class="stack" id="end-buttons"></div>
+    </section>
+
+    <div id="menu" hidden>
+      <div class="stack" id="menu-buttons"></div>
+    </div>
+  </main>
+
+  <script src="src/data.js"></script>
+  <script src="src/rules.js"></script>
+  <script src="src/record.js"></script>
+  <script src="src/text.js"></script>
+  <script src="src/view.js"></script>
+</body>
+</html>

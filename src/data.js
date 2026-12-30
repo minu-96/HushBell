@@ -25,7 +25,7 @@
   // 재미 관문(DEV-003)에서 지나는 판. 4번과 3b 사이에는 고양이 방의 말만 나온다
   const GATE = ["1", "2", "3", "4", "3b"];
 
-  const TIME = { walk: 120, wave: 150, ears: 150, door: 80, caught: 600, idleHint: 8000, waveStay: 500, clear: 400, dot: 300, peek: 500, hold: 1.5 };
+  const TIME = { walk: 120, wave: 150, lean: 50, ears: 150, door: 80, caught: 600, idleHint: 8000, waveStay: 500, clear: 400, dot: 300, peek: 500, hold: 1.5 };
   const SWIPE = 24;
 
   const api = { SIZE, THROW, ROOMS, CAT, ORDER, GATE, TIME, SWIPE };
