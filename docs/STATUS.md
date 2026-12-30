@@ -1,14 +1,14 @@
 # 진행 현황: 쉿, 방울아
 
-마지막 작업: 2026-12-30 / Claude Code (Sonnet 5.6) / v1 / DEV-001
+마지막 작업: 2026-12-30 / Claude Code (Sonnet 5.6) / v1 / DEV-002
 
 ## 지금
 
 - 연결: 전부
 - 잠금: 켬
 - 단계: 5 시험판
-- 진행 중: DEV-002. 고칠 파일: src/solve.js, tools/table.js, tests/solve.test.js, docs/balance/
-- 다음에 할 일 1개: DEV-002
+- 진행 중: DEV-003. 고칠 파일: index.html, style.css, src/view.js, src/text.js, src/record.js, src/data.js, tests/view.test.js, tools/shoot.js
+- 다음에 할 일 1개: DEV-003
 - 결정 방식: 묻기
 - 합치기: 차수가 끝날 때 `main`에 한 번. 지금은 사용자가 v1에만 푸시하라고 함. PR과 배포는 하지 않음
 
@@ -53,7 +53,7 @@
 | 문서 | 제목 | 상태 | 기획 | 앞서 끝나야 할 것 |
 |---|---|---|---|---|
 | DEV-001 | 규칙, 방 자료, 되짚기, 시험 | 완료 | PLAY-02, PLAY-05, RISK-02, RISK-07, MAKE-02, MAKE-06 | 없음 |
-| DEV-002 | 푸는 코드, 재는 표, 배움 순서표 | 작업 전 | SPACE-03, RISK-03, TELL-02 | DEV-001 |
+| DEV-002 | 푸는 코드, 재는 표, 배움 순서표 | 완료 | SPACE-03, RISK-03, TELL-02 | DEV-001 |
 | DEV-003 | 화면. 1~4번과, 3번을 방울을 달고 (재미 관문) | 작업 전 | TELL-01, TELL-02, TELL-03, TELL-06, TELL-07, PLAY-02, PLAY-05, SPACE-03, RISK-02, RISK-03, RISK-04, RISK-07, DRIVE-01, STORY-01, MAKE-01, MAKE-02, MAKE-06 | DEV-001, DEV-002 |
 
 ## 테스트 필요
