@@ -173,3 +173,27 @@ test("저장된 목록에 둘 수 없는 것이 있으면 거기서 멈춘다", 
   const run = Record.replay(L, ["W", "H", "W"]);
   assert.deepStrictEqual(run.acts, ["W"]);
 });
+
+test("고양이 방: 안기 전에는 나가는 곳이 막히고 걷기가 조용하다", () => {
+  const L = Rules.level("cat");
+  const s = Rules.start(L);
+  assert.strictEqual(s.held, false);
+  const beside = { ...s, p: L.nb[L.E][0] };
+  assert.ok(!Rules.walkable(L, beside, L.E));
+  assert.ok(Rules.actions(L, beside).every((a) => a[1] !== L.E));
+  assert.strictEqual(Rules.soundOf(L, beside, ["m", L.C]), null);
+  assert.ok(Rules.actions(L, s).some((a) => a[0] === "h"));
+});
+
+test("고양이 방: 방울이 칸에 올라서면 안고, 그때부터 이끼 밖의 걸음이 울린다", () => {
+  const L = Rules.level("cat");
+  const r = Rules.step(L, { ...Rules.start(L), p: L.nb[L.C][1] }, ["m", L.C]);
+  assert.strictEqual(r.s.held, true);
+  assert.strictEqual(r.sound, null);
+  assert.ok(Rules.walkable(L, r.s, L.E));
+  assert.ok(Rules.actions(L, r.s).every((a) => a[0] !== "h"));
+  for (const c of L.nb[L.C]) {
+    const sound = Rules.soundOf(L, r.s, ["m", c]);
+    assert.strictEqual(sound && sound.kind, L.tile[c] === "," ? null : "bell");
+  }
+});

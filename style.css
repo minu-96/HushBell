@@ -41,7 +41,7 @@ button.breathe { animation: breathe-button 0.7s ease-in-out 2; }
 @keyframes breathe-button { 50% { transform: scale(1.1); border-color: #ffe4a3; } }
 
 /* 글이 있는 화면 */
-#start, #cat, #end { justify-content: center; gap: 24px; padding: 24px; }
+#start, #end { justify-content: center; gap: 24px; padding: 24px; }
 .art svg { display: block; }
 .story { font-size: 20px; line-height: 1.7; text-align: center; display: flex; flex-direction: column; gap: 10px; min-height: 2em; }
 .story p { animation: fade 0.5s ease; display: flex; flex-direction: column; }
@@ -58,8 +58,17 @@ header { width: 100%; height: 10%; min-height: 56px; display: flex; align-items:
 #number svg.shake { animation: shake 0.3s linear infinite; }
 #ring { width: 96px; height: 48px; }
 .icon-only { width: 56px; min-height: 48px; display: grid; place-items: center; background: transparent; border-color: transparent; }
-#play { flex: 1; width: 100%; display: flex; align-items: center; justify-content: center; min-height: 0; }
-#board { display: block; transition: opacity 0.25s; }
+#play { flex: 1; width: 100%; display: flex; align-items: center; justify-content: center; min-height: 0; position: relative; }
+#board { display: block; transition: opacity 0.25s; overflow: visible; }
+/* 고양이 방의 말. 판 아랫줄(벽)과 그 아래에 겹친다. 누름은 판이 받는다 */
+#scene { position: absolute; left: 8px; right: 8px; bottom: 2px; pointer-events: none; text-shadow: 0 0 6px #14110f, 0 0 6px #14110f; }
+#scene .story { gap: 2px; line-height: 1.5; }
+
+/* 굴 밖 */
+#out { touch-action: none; }
+#meadow { flex: 1; width: 100%; min-height: 0; display: block; }
+#out-lines { height: 150px; flex: none; justify-content: center; padding: 0 16px; }
+#end-ring { width: 160px; height: 80px; flex: none; }
 #board.peek { opacity: 0.3; }
 nav { width: 100%; padding: 0 12px 8px; display: flex; flex-direction: column; gap: 8px; }
 .row { display: flex; gap: 8px; justify-content: space-between; }
@@ -124,4 +133,24 @@ nav { width: 100%; padding: 0 12px 8px; display: flex; flex-direction: column; g
 .hair path { fill: none; stroke: #e8b36a; stroke-width: 2.5; stroke-linecap: round; }
 .paw { fill: #e8b36a; }
 .blink .eyes { animation: blink 0.35s linear 1; }
+.carried { display: none; }
+.holding .carried { display: inline; }
+
+/* 고양이 방 */
+.exit.off { opacity: 0.15; }
+.rubble polygon { fill: #6d6154; stroke: #2b2520; stroke-width: 4; }
+.rubble.falling polygon { animation: fall 0.3s cubic-bezier(0.4, 0, 1, 1) both; }
+@keyframes fall { from { transform: translateY(-60px); opacity: 0; } }
+.lamp { fill: #ffe4a3; opacity: 0.14; transform-box: fill-box; transform-origin: center; animation: lamp 0.8s ease-out; }
+@keyframes lamp { from { transform: scale(0.4); opacity: 0; } }
+.bigwave { fill: none; stroke: #ffe4a3; stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: bigwave 0.6s ease-out both; }
+.bigwave.late { animation-delay: 0.18s; }
+@keyframes bigwave { from { transform: scale(0.3); opacity: 1; } 70% { opacity: 0.8; } to { transform: scale(14); opacity: 0; } }
+
+/* 바깥의 기척 */
+.breeze { fill: none; stroke: #5c8a56; stroke-width: 4; stroke-linecap: round; transform-box: fill-box; transform-origin: center bottom; animation: breeze 2.4s ease-in-out infinite alternate; }
+@keyframes breeze { from { transform: skewX(-12deg); } to { transform: skewX(12deg); } }
+.moonlight { fill: #bcd3ff; opacity: 0.2; }
+#next-cell { stroke: #ffe4a3; stroke-width: 4; fill-opacity: 0.25; animation: breathe-next 1.8s ease-in-out infinite; }
+@keyframes breathe-next { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
 @keyframes blink { 40%, 60% { opacity: 0; } }

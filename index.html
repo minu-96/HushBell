@@ -24,6 +24,7 @@
       </header>
       <div id="play">
         <svg id="board"></svg>
+        <div id="scene" hidden><div class="story" id="scene-lines"></div></div>
       </div>
       <nav>
         <div class="row">
@@ -38,12 +39,13 @@
       </nav>
     </section>
 
-    <section id="cat" class="screen" hidden>
-      <div class="art" id="cat-art"></div>
-      <div class="story" id="cat-lines"></div>
+    <section id="out" class="screen" hidden>
+      <svg id="meadow" viewBox="0 0 400 480" preserveAspectRatio="xMidYMax slice"></svg>
+      <div class="story" id="out-lines"></div>
     </section>
 
     <section id="end" class="screen" hidden>
+      <svg id="end-ring" viewBox="0 0 96 48" aria-hidden="true"></svg>
       <div class="art" id="end-art"></div>
       <div class="story" id="end-counts"></div>
       <div class="stack" id="end-buttons"></div>

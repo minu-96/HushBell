@@ -54,3 +54,7 @@ test("가장 짧은 답을 둔 것의 목록으로 옮겨 두면 나간다", () 
     assert.strictEqual(run.caught.length, 0, id);
   }
 });
+
+test("고양이 방의 최소 수가 기획의 표와 같다", () => {
+  assert.strictEqual(Solve.explore(Rules.level("cat")).min, 4);
+});

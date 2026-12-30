@@ -18,9 +18,11 @@
 
   let L = null, run = null, log = null, roomId = "";
   let busy = false, queued = null, aim = false, preview = null, generation = 0, skip = null;
+  let scene = false, pressedAt = 0, outside = 0; // 장면 중인가, 굴 밖에서 어디까지 왔나
   let cell = 54, last = performance.now(), idleTimer = 0;
-  const view = { me: null, kin: [], layers: {}, doors: [], plates: [] };
-  const current = () => forced || Data.ROUTE[data.at];
+  const view = { me: null, kin: [], layers: {}, doors: [], plates: [], exit: null, sitting: null, rubble: null };
+  const current = () => forced || Data.ORDER[data.at];
+  const ringing = (s) => L.bell || !!s.held;
 
   // ---- 작은 도구
   function el(tag, attrs = {}, parent) {
@@ -30,11 +32,11 @@
     return node;
   }
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-  // 누르면 바로 넘어가는 기다림
+  // 누르면 바로 넘어가는 기다림. 눌러서 넘겼으면 true
   const skippable = (ms) => new Promise((done) => {
-    const t = setTimeout(end, ms);
-    function end() { clearTimeout(t); skip = null; done(); }
-    skip = end;
+    const t = setTimeout(() => end(false), ms);
+    function end(pressed) { clearTimeout(t); skip = null; done(pressed); }
+    skip = () => end(true);
   });
   const X = (c) => (c % L.W) * 100;
   const Y = (c) => Math.floor(c / L.W) * 100;
@@ -113,23 +115,26 @@
         view.doors.push({ c, node: d });
       }
       if (c === L.E) {
-        el("path", { d: `M${x + 16} ${y + 94}V${y + 46}a34 34 0 0 1 68 0v48z`, fill: "#f6c96a" }, g);
-        el("path", { d: `M${x + 30} ${y + 94}V${y + 50}a20 20 0 0 1 40 0v44z`, fill: "#fff1c4" }, g);
+        view.exit = el("g", { class: "exit" }, g);
+        el("path", { d: `M${x + 16} ${y + 94}V${y + 46}a34 34 0 0 1 68 0v48z`, fill: "#f6c96a" }, view.exit);
+        el("path", { d: `M${x + 30} ${y + 94}V${y + 50}a20 20 0 0 1 40 0v44z`, fill: "#fff1c4" }, view.exit);
       }
       if (c === L.S) el("path", { d: `M${x + 24} ${y + 92}V${y + 52}a26 26 0 0 1 52 0v40`, fill: "none", stroke: "#6d6154", "stroke-width": 6, "stroke-dasharray": "10 10" }, g);
     });
   }
 
   function drawMe(g) {
-    const node = el("g", { class: "piece" }, g);
+    const node = el("g", { class: "piece me" }, g);
     const body = el("g", { class: "body" }, node);
     el("circle", { cx: 50, cy: 50, r: 38, fill: "#fff3cf", opacity: 0.18 }, body);
     el("path", { d: "M26 82c0-30 12-34 24-34s24 4 24 34z", fill: "#fff6dc" }, body);
     el("circle", { cx: 50, cy: 34, r: 18, fill: "#fff6dc", stroke: "#3d362f", "stroke-width": 3 }, body);
-    if (L.bell) {
-      el("path", { d: "M58 66l2-22 10 9h6l9-8 1 20c1 12-6 18-14 18s-15-6-14-17z", fill: "#e8b36a", stroke: "#3d362f", "stroke-width": 3 }, body);
-      el("circle", { cx: 72, cy: 84, r: 9, fill: "#ffd34d", stroke: "#3d362f", "stroke-width": 3 }, body);
-    }
+    // 안고 있는 방울이. holding일 때만 보인다
+    const cat = el("g", { class: "carried" }, body);
+    el("path", { d: "M58 66l2-22 10 9h6l9-8 1 20c1 12-6 18-14 18s-15-6-14-17z", fill: "#e8b36a", stroke: "#3d362f", "stroke-width": 3 }, cat);
+    const eyes = el("g", { class: "eyes", fill: "#2b2520" }, cat);
+    for (const cx of [67, 78]) el("circle", { cx, cy: 64, r: 2.8 }, eyes);
+    el("circle", { cx: 72, cy: 84, r: 9, fill: "#ffd34d", stroke: "#3d362f", "stroke-width": 3 }, cat);
     return node;
   }
 
@@ -176,6 +181,43 @@
     }
   }
 
+  // 고양이 방: 앉아 있는 방울이와, 안으면 들어온 곳에 쌓이는 돌
+  function drawCatRoom(g) {
+    view.sitting = el("g", {}, g);
+    view.sitting.innerHTML = catFace(72);
+    view.sitting.firstChild.setAttribute("x", X(L.C) + 14);
+    view.sitting.firstChild.setAttribute("y", Y(L.C) + 14);
+    view.rubble = el("g", { class: "rubble" }, g);
+    const x = X(L.S), y = Y(L.S);
+    [[14, 14, 18], [50, 20, 22], [86, 14, 17], [28, -16, 20], [68, -18, 21], [48, -46, 16]].forEach(([dx, dy, r], i) => {
+      const points = [0, 1, 2, 3, 4, 5].map((k) => {
+        const a = (k * Math.PI) / 3 + i, far = r * (k % 2 ? 0.8 : 1.1);
+        return `${x + dx + far * Math.cos(a)},${y + dy + far * Math.sin(a)}`;
+      });
+      const stone = el("polygon", { points: points.join(" ") }, view.rubble);
+      stone.style.animationDelay = `${T.found + i * ((T.stones - 300) / 5)}ms`;
+    });
+  }
+
+  // 풀 한 포기: 휜 잎 셋
+  function tuft(g, x, y, i) {
+    const blade = el("path", { class: "breeze", d: `M${x} ${y}q-2-16-13-24M${x} ${y}q-1-22 4-36M${x} ${y}q3-14 14-22` }, g);
+    blade.style.animationDelay = `${-i * 170}ms`;
+  }
+
+  // 바깥이 가까워지는 기척: 6번 방울부터 가장자리의 풀, 8번 방울부터 문틈의 달빛
+  function drawNearOutside(g, id) {
+    if (id === "8b" || id === "7b") {
+      const [x, y] = center(L.E);
+      el("path", { class: "moonlight", d: `M${x - 16} ${y + 92}L${x - 60} ${y - 90}h120L${x + 16} ${y + 92}z` }, g);
+    }
+    if (id === "6b" || id === "7b") {
+      for (let i = 0; i < L.W * 2; i++) {
+        tuft(g, i * 50 + 25, L.H * 100 - 4, i);
+      }
+    }
+  }
+
   function buildBoard() {
     const board = $("#board");
     board.textContent = "";
@@ -183,6 +225,8 @@
     view.doors = []; view.plates = [];
     drawTiles(el("g", {}, board));
     drawRoutes(el("g", {}, board));
+    drawNearOutside(el("g", {}, board), current());
+    if (L.C >= 0) drawCatRoom(el("g", {}, board));
     for (const name of ["faint", "lit", "marks", "fx"]) view.layers[name] = el("g", {}, board);
     const pieces = el("g", {}, board);
     view.kin = L.enemies.map((e) => drawKin(pieces, e.kind));
@@ -239,6 +283,12 @@
   // 멈춘 상태를 그린다: 말, 문, 발판, 들은 자리, 점선, 발자국, 떨림
   function drawState(s, { ms = T.walk, arrived = [] } = {}) {
     place(view.me, s.p, ms);
+    view.me.classList.toggle("holding", ringing(s));
+    if (L.C >= 0) {
+      view.sitting.style.display = s.held ? "none" : "";
+      view.rubble.style.display = s.held ? "" : "none";
+      view.exit.classList.toggle("off", !s.held);
+    }
     s.e.forEach((e, i) => {
       place(view.kin[i], e.p, ms);
       view.kin[i].setAttribute("data-ear", e.t >= 0 ? "up" : arrived.includes(i) ? "look" : "down");
@@ -267,7 +317,7 @@
     view.me.classList.toggle("tremble", next.caught);
 
     let heard = false;
-    if (L.bell) {
+    if (ringing(s)) {
       const cells = new Set();
       for (const a of Rules.actions(L, s)) {
         const snd = a[0] === "m" && Rules.soundOf(L, s, a);
@@ -288,8 +338,7 @@
   }
 
   // ---- 위쪽 띠와 단추
-  function drawRing(done, fresh) {
-    const ring = $("#ring");
+  function drawRing(done, fresh, ring = $("#ring")) {
     ring.textContent = "";
     el("ellipse", { cx: 48, cy: 24, rx: 40, ry: 20, fill: "none", stroke: "#4a4037", "stroke-width": 2 }, ring);
     // 첫 점은 굴에 들어선 순간 채운다
@@ -308,7 +357,8 @@
     }
   }
 
-  const doneRooms = () => data.logs.filter((l) => l.game === data.game && l.done).length;
+  // 고리의 점: 고양이 방은 방으로 세지 않는다 (마지막 방에서 점 하나가 비어 있게)
+  const doneRooms = () => data.logs.filter((l) => l.game === data.game && l.done && l.room !== "cat").length;
 
   function label(button, iconName, text) {
     button.innerHTML = `${icon(iconName)}<span></span>`;
@@ -317,7 +367,7 @@
 
   function buttons(s) {
     const whistle = $("#b-whistle"), stone = $("#b-stone");
-    const mode = L.bell ? "cat" : L.whistle ? "whistle" : "none";
+    const mode = ringing(s) ? "cat" : L.whistle ? "whistle" : "none";
     if (whistle.dataset.mode !== mode) {
       whistle.dataset.mode = mode;
       if (mode === "cat") whistle.innerHTML = catFace();
@@ -337,7 +387,10 @@
     for (const [id, name] of [["#b-whistle", "whistle"], ["#b-stone", "stone"]]) {
       const b = $(id);
       if (b.hidden || b.dataset.mode === "cat") continue;
-      const before = data.logs.some((l) => l !== log && l.game === data.game && (name === "stone" ? Data.ROOMS[parseInt(l.room, 10)].stones : Data.ROOMS[parseInt(l.room, 10)].whistle !== false));
+      const before = data.logs.some((l) => {
+        const def = Data.ROOMS[parseInt(l.room, 10)];
+        return l !== log && l.game === data.game && def && (name === "stone" ? def.stones : def.whistle !== false);
+      });
       if (before) continue;
       b.classList.remove("breathe");
       void b.offsetWidth;
@@ -347,7 +400,7 @@
 
   // ---- 화면 바꾸기
   function show(name) {
-    for (const s of ["start", "room", "cat", "end"]) $(`#${s}`).hidden = s !== name;
+    for (const s of ["start", "room", "out", "end"]) $(`#${s}`).hidden = s !== name;
     $("#menu").hidden = true;
   }
 
@@ -388,7 +441,7 @@
 
   function newGame() {
     generation++;
-    busy = false; queued = null; aim = false; log = null; L = null;
+    busy = false; queued = null; aim = false; log = null; L = null; scene = false;
     data.game += 1;
     data.screen = "start";
     data.at = 0;
@@ -397,14 +450,15 @@
   }
 
   function enter() {
-    if (data.screen === "cat") return catScreen();
+    if (data.screen === "outside") return outScreen();
     if (data.screen === "end") return endScreen();
     openRoom(true);
   }
 
   function openRoom(breathe) {
     generation++;
-    busy = false; queued = null; aim = false; preview = null;
+    busy = false; queued = null; aim = false; preview = null; scene = false;
+    say(null);
     data.screen = "room";
     roomId = current();
     log = data.logs.find((l) => l.game === data.game && l.room === roomId && !l.done);
@@ -414,29 +468,147 @@
     log.acts = run.acts.slice();
     show("room");
     const number = $("#number");
-    number.textContent = String(parseInt(roomId, 10));
+    // 고양이 방은 번호가 없다
+    number.textContent = L.C >= 0 ? "" : String(parseInt(roomId, 10));
     if (L.bell) number.insertAdjacentHTML("beforeend", icon("bell", 26));
     drawRing(doneRooms());
     buildBoard();
     drawState(run.s, { ms: 0 });
+    catCalls(run.s);
     if (breathe) breatheNew();
     last = performance.now();
     persist();
     idle();
   }
 
-  function catScreen() {
-    generation++;
-    show("cat");
-    $("#cat-art").innerHTML = catFace(120);
-    const box = $("#cat-lines");
+  // ---- 고양이 방: 다가갈수록 방울 물결이 커진다
+  function catCalls(s) {
+    if (L.C < 0 || s.held) return;
+    const g = wave(view.layers.fx, L.C, "bell", true);
+    const near = Rules.dist(L, s.open, L.C)[s.p] <= 1;
+    if (near) g.querySelectorAll("circle").forEach((n) => n.setAttribute("r", 34));
+    g.setAttribute("transform", `translate(0 ${near ? -46 : -36})`);
+  }
+
+  function say(lines) {
+    const box = $("#scene-lines");
     box.textContent = "";
-    paragraphs(box, Text.found);
-    let step = 0;
-    $("#cat").onclick = () => {
-      if (step++ === 0) { box.textContent = ""; paragraphs(box, Text.held); }
-      else { $("#cat").onclick = null; openRoom(true); }
-    };
+    $("#scene").hidden = !lines;
+    if (lines) paragraphs(box, lines);
+  }
+
+  // 안는 장면. 누르면 끝까지 넘어간다. 두 문장은 다음 걸음까지 남는다
+  async function foundScene(gen) {
+    scene = true;
+    queued = null; // 안기 전에 미리 눌러 둔 수는 버림
+    const [x, y] = center(L.C);
+    el("circle", { class: "lamp", cx: x, cy: y, r: 90 }, view.layers.top);
+    el("circle", { class: "bigwave", cx: x, cy: y, r: 60 }, view.layers.top);
+    el("circle", { class: "bigwave late", cx: x, cy: y, r: 40 }, view.layers.top);
+    view.me.classList.add("blink");
+    view.rubble.classList.add("falling");
+    say(Text.found);
+    let cut = await skippable(T.found);
+    if (!cut && gen === generation) cut = await skippable(T.stones);
+    if (gen !== generation) return;
+    view.rubble.classList.remove("falling");
+    say(Text.held);
+    if (!cut) await skippable(T.held);
+    view.me.classList.remove("blink");
+    scene = false;
+  }
+
+  // ---- 굴 밖: 한 칸을 더 걷고, 세 문장. 누를 때까지 그대로
+  const bellAt = (parent, x, y, r) => {
+    for (const dx of [-r, r]) el("circle", { class: "ripple go", cx: x + dx, cy: y, r }, parent);
+  };
+
+  function drawMeadow(g) {
+    el("rect", { x: -200, y: -200, width: 800, height: 880, fill: "#101a38" }, g);
+    [[60, 60], [120, 140], [210, 40], [350, 190], [40, 230], [250, 130]].forEach(([cx, cy]) => el("circle", { cx, cy, r: 2.5, fill: "#cdd8ff" }, g));
+    el("circle", { cx: 300, cy: 90, r: 34, fill: "#f2efd8" }, g);
+    el("path", { d: "M-200 320Q100 270 250 310T600 290V680H-200z", fill: "#1f3a2c" }, g);
+    el("path", { d: "M-40 400C-40 250 30 190 100 190s90 70 90 210z", fill: "#060504", stroke: "#4a4a58", "stroke-width": 8 }, g);
+    for (let i = 0; i < 26; i++) {
+      tuft(g, -30 + i * 19, 420 + ((i * 37) % 50), i);
+    }
+  }
+
+  // 무릎에서 잠든 방울이
+  function drawSleep(g) {
+    el("path", { d: "M222 396c0-40 12-62 28-62s28 22 28 62z", fill: "#fff6dc" }, g);
+    el("circle", { cx: 250, cy: 320, r: 18, fill: "#fff6dc", stroke: "#3d362f", "stroke-width": 3 }, g);
+    el("ellipse", { cx: 254, cy: 392, rx: 34, ry: 18, fill: "#e8b36a", stroke: "#3d362f", "stroke-width": 3 }, g);
+    el("path", { d: "M222 384l2-18 12 8 12-7-1 16c-3 10-21 11-25 1z", fill: "#e8b36a", stroke: "#3d362f", "stroke-width": 3 }, g);
+    el("path", { d: "M228 383q3 3 6 0M238 383q3 3 6 0", fill: "none", stroke: "#2b2520", "stroke-width": 2 }, g);
+    el("circle", { cx: 238, cy: 396, r: 6, fill: "#ffd34d", stroke: "#2b2520", "stroke-width": 2 }, g);
+  }
+
+  function outScreen() {
+    generation++;
+    busy = false; queued = null; aim = false; scene = false;
+    outside = 0;
+    show("out");
+    const g = $("#meadow");
+    g.textContent = "";
+    $("#out-lines").textContent = "";
+    drawMeadow(g);
+    el("rect", { id: "next-cell", class: "breathing", x: 204, y: 304, width: 92, height: 92, rx: 8 }, g);
+    const me = drawMe(el("g", { id: "walker" }, g));
+    me.classList.add("holding");
+    me.style.transform = "translate(100px, 300px)";
+  }
+
+  async function walkOut() {
+    if (outside !== 0) return;
+    outside = 1;
+    const gen = generation;
+    const g = $("#meadow"), me = $("#walker .piece");
+    $("#next-cell").remove();
+    me.style.transitionDuration = "300ms";
+    me.style.transform = "translate(200px, 300px)";
+    await wait(300);
+    if (gen !== generation) return;
+    // 방울이 크게 울리고, 아무것도 오지 않는다
+    bellAt(g, 250, 330, 30);
+    el("circle", { class: "bigwave", cx: 250, cy: 350, r: 60 }, g);
+    let cut = await skippable(T.after);
+    for (let i = 0; i < Text.end.length; i++) {
+      if (gen !== generation) return;
+      paragraphs($("#out-lines"), [Text.end[i]]);
+      if (i === 1) { $("#walker").textContent = ""; drawSleep($("#walker")); }
+      if (i === 2) bellAt(g, 254, 370, 14);
+      if (!cut && i < Text.end.length - 1) cut = await skippable(T.sentence);
+    }
+    outside = 2;
+  }
+
+  function leaveOutside() {
+    data.screen = "end";
+    Record.save(storage, data);
+    endScreen();
+  }
+
+  function bindOutside() {
+    const box = $("#out");
+    let down = null;
+    box.addEventListener("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY }; });
+    box.addEventListener("pointerup", (e) => {
+      if (!down) return;
+      const dx = e.clientX - down.x, dy = e.clientY - down.y;
+      down = null;
+      if (outside === 2) return leaveOutside();
+      const next = $("#next-cell");
+      if (outside === 0 && next && ((dx >= Data.SWIPE && dx > Math.abs(dy)) || inside(next, e))) walkOut();
+    });
+    window.addEventListener("keydown", (e) => {
+      if ($("#out").hidden || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (outside === 0 && e.code === "ArrowRight") walkOut();
+      else if (outside === 1 && skip) skip();
+      else if (outside === 2 && (e.code === "Space" || e.code === "Enter")) leaveOutside();
+      else return;
+      e.preventDefault();
+    });
   }
 
   function copyBlock(box) {
@@ -480,6 +652,7 @@
   function endScreen() {
     generation++;
     show("end");
+    drawRing(doneRooms(), false, $("#end-ring"));
     $("#end-art").innerHTML = catFace(96);
     const counts = Record.totals(data);
     const box = $("#end-counts");
@@ -508,6 +681,8 @@
   async function act(code, speed = 1) {
     if (data.screen !== "room" || !$("#menu").hidden) return;
     idle();
+    // 장면 중의 누름은 넘기기만 한다
+    if (scene) { if (skip) skip(); return; }
     if (busy) { queued = code; if (skip) skip(); return; }
     busy = true;
     const gen = generation;
@@ -525,6 +700,7 @@
     if (!r) return;
     aim = false;
     preview = null;
+    say(null);
     if (!log.first) { tick(); log.first = code; log.firstMs = log.ms; }
     log.acts = run.acts.slice();
     if (r.end === "win") finishRoom();
@@ -532,6 +708,7 @@
 
     if (r.undo || r.restart) {
       drawState(run.s, { ms: T.walk });
+      catCalls(run.s);
       await wait(T.walk);
       return;
     }
@@ -590,6 +767,10 @@
       const g = wave(view.layers.fx, sound.cell, sound.kind, true);
       setTimeout(() => { if (gen === generation && g.parentNode && run.s === r.s && !preview) { clear("lit"); g.remove(); } }, T.waveStay);
     }
+    if (L.C >= 0 && gen === generation) {
+      if (!before.held && r.s.held) await foundScene(gen);
+      else catCalls(r.s);
+    }
     await wait(T.door / speed);
   }
 
@@ -625,12 +806,8 @@
     log.done = true;
     const at = data.at;
     if (forced) return;
-    if (at + 1 >= Data.ROUTE.length) data.screen = "end";
-    else {
-      data.at = at + 1;
-      // 8번 다음에는 고양이 방의 말만 보여 주고 방울을 달고 간다
-      if (Data.ROUTE[at] === "8") data.screen = "cat";
-    }
+    if (at + 1 >= Data.ORDER.length) data.screen = "outside";
+    else data.at = at + 1;
   }
 
   // 방을 나갈 때 지나가듯 보이는 방울이의 자취. 조작을 막지 않는다
@@ -680,11 +857,10 @@
     if (clue) clue();
     await wait(clue ? T.clear + T.clue : T.clear);
     if (gen !== generation) return;
-    drawRing(doneRooms(), true);
+    drawRing(doneRooms(), from !== "cat");
     await wait(T.dot);
     if (gen !== generation) return;
-    if (data.screen === "end") return endScreen();
-    if (data.screen === "cat") return catScreen();
+    if (data.screen === "outside") return outScreen();
     // 다음 방이 먼저 어둡게 보인다
     $("#board").classList.add("peek");
     L = Rules.level(current());
@@ -733,6 +909,7 @@
     if (c < 0) return TAP.outside;
     if (run.s.e.some((e) => e.p === c)) return TAP.ear;
     if (c === run.s.p) return TAP.me;
+    if (c === L.C && !run.s.held) return TAP.cat;
     if (c === L.E) return TAP.exit;
     const t = L.tile[c];
     return { "#": TAP.wall, "~": TAP.gravel, ",": TAP.moss }[t] || (/[a-c]/.test(t) ? TAP.plate : /[A-C]/.test(t) ? TAP.door : TAP.floor);
@@ -740,7 +917,7 @@
 
   function walk(dir, what) {
     const c = L.nb[run.s.p][dir];
-    if (c >= 0 && Rules.free(L, run.s.open, c)) act(WALK[dir]);
+    if (c >= 0 && Rules.walkable(L, run.s, c)) act(WALK[dir]);
     else noop(what);
   }
 
@@ -861,7 +1038,7 @@
       else if (e.code === "Space") act("W");
       else if (e.code === "KeyZ") act("Z");
       else if (e.code === "KeyR" && !e.repeat) act("X");
-      else if (e.code === "KeyW" && L.whistle && !e.repeat) startPreview(["h"]);
+      else if (e.code === "KeyW" && L.whistle && !run.s.held && !e.repeat) startPreview(["h"]);
       else if (e.code === "Escape") { aim = false; stopPreview(); drawState(run.s); }
       else return;
       e.preventDefault();
@@ -893,8 +1070,9 @@
     bar.id = "dev";
     $("#app").appendChild(bar);
     let bell = false, no = 1;
-    const go = () => { forced = `${no}${bell ? "b" : ""}`; log = null; data.logs = []; openRoom(false); };
+    const go = (id = `${no}${bell ? "b" : ""}`) => { forced = id; log = null; data.logs = []; openRoom(false); };
     for (const n of Object.keys(Data.ROOMS)) button(bar, n, () => { no = n; go(); });
+    button(bar, "", () => go("cat")).innerHTML = catFace(22);
     const toggle = button(bar, "", () => { bell = !bell; toggle.classList.toggle("on", bell); go(); });
     toggle.innerHTML = icon("bell", 20);
     button(bar, "", devHint).innerHTML = icon("hint", 20);
@@ -927,8 +1105,10 @@
   bindBoard();
   bindButtons();
   bindKeys();
-  // 잡힌 것을 보여 주는 동안의 누름은 넘기기만 한다
-  window.addEventListener("pointerdown", (e) => { if (skip) { skip(); e.stopPropagation(); } }, true);
+  bindOutside();
+  // 잡힘과 장면을 보여 주는 동안의 누름은 넘기기만 한다. 뒤따르는 click도 먹는다
+  window.addEventListener("pointerdown", (e) => { if (skip) { skip(); pressedAt = performance.now(); e.stopPropagation(); } }, true);
+  window.addEventListener("click", (e) => { if (performance.now() - pressedAt < 500) { pressedAt = 0; e.stopPropagation(); } }, true);
   window.addEventListener("resize", resize);
   window.addEventListener("contextmenu", (e) => e.preventDefault());
   document.addEventListener("visibilitychange", () => {

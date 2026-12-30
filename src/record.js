@@ -70,8 +70,8 @@
 
   // ---- 저장. 판마다 둔 것의 목록만 남기고, 상태는 다시 풀어 얻는다
   const KEY = "hushbell";
-  // 2: 지나는 판의 차례가 바뀜 (DEV-004)
-  const VERSION = 2;
+  // 3: 고양이 방과 방울 방이 차례에 들어옴 (DEV-005)
+  const VERSION = 3;
   const fresh = () => ({ v: VERSION, screen: "start", at: 0, game: 1, logs: [] });
   const newLog = (room, game) => ({ game, room, acts: [], ms: 0, hidden: 0, first: "", firstMs: 0, taps: {}, done: false });
 
@@ -111,7 +111,7 @@
   const SOUND = { whistle: "휘파람", stone: "돌", gravel: "자갈", bell: "방울" };
   const HOW = { walked: "걸어 들어감", patrol: "도는 길" };
   const sec = (ms) => Math.round(ms / 1000);
-  const roomName = (id) => `${parseInt(id, 10)}번${id.endsWith("b") ? " 방울" : ""}`;
+  const roomName = (id) => (id === "cat" ? "고양이 방" : `${parseInt(id, 10)}번${id.endsWith("b") ? " 방울" : ""}`);
 
   function report(data) {
     const json = JSON.stringify({ game: "hushbell", v: VERSION, rooms: data.logs.map((l) => ({

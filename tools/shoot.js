@@ -116,7 +116,7 @@ const fits = `(() => {
   return out.join(", ");
 })()`;
 
-const STAGE = "DEV-004";
+const STAGE = "DEV-005";
 // 흑백 확인용 그림은 저장소 밖에 둔다
 const GRAY = process.env.GRAY;
 const V = Record.fresh().v;
@@ -140,21 +140,21 @@ async function main() {
     const where = `${width}×${height}`;
     check(!(await h.js(fits)), `${where} 시작: ${await h.js(fits)}`);
     if (height === 844) await picture("S3");
-    for (let i = 0; i < Data.ROUTE.length; i++) {
+    for (let i = 0; i < Data.ORDER.length; i++) {
       await h.restore(roomSave(i));
       await h.tapText("#start", "이어서 하기");
       await sleep(300);
       const bad = await h.js(fits);
-      check(!bad, `${where} ${Data.ROUTE[i]}: ${bad}`);
-      if (height === 844 && Data.ROUTE[i] === "3") await picture("S1");
-      if (height === 844 && GRAY && ["5", "6", "7", "8"].includes(Data.ROUTE[i])) {
-        await h.shot(path.join(GRAY, `room${Data.ROUTE[i]}.jpg`));
+      check(!bad, `${where} ${Data.ORDER[i]}: ${bad}`);
+      if (height === 844 && Data.ORDER[i] === "3") await picture("S1");
+      if (height === 844 && GRAY && ["cat", "6b", "7b", "8b"].includes(Data.ORDER[i])) {
+        await h.shot(path.join(GRAY, `room${Data.ORDER[i]}.jpg`));
         await h.js(`document.documentElement.style.filter = "grayscale(1)"`);
         await sleep(100);
-        await h.shot(path.join(GRAY, `room${Data.ROUTE[i]}_gray.jpg`));
+        await h.shot(path.join(GRAY, `room${Data.ORDER[i]}_gray.jpg`));
         await h.js(`document.documentElement.style.filter = ""`);
       }
-      if (height === 844 && Data.ROUTE[i] === "4") {
+      if (height === 844 && Data.ORDER[i] === "4") {
         const [x, y] = await h.at("#b-whistle");
         await h.touch("touchStart", x, y);
         await sleep(400);
@@ -169,10 +169,23 @@ async function main() {
       const menu = await h.js(fits);
       check(!menu, `${where} 메뉴: ${menu}`);
     }
-    await h.restore({ v: V, screen: "cat", at: Data.ROUTE.length - 1, game: 1, logs: [] });
+    await h.restore({ ...fresh, screen: "outside", at: Data.ORDER.length - 1 });
     await h.tapText("#start", "이어서 하기");
-    for (let i = 0; i < 2; i++) { await sleep(200); check(!(await h.js(fits)), `${where} 방울이: ${await h.js(fits)}`); if (i === 0) await h.tap("#cat"); }
-    await h.restore({ v: V, screen: "end", at: Data.ROUTE.length - 1, game: 1, logs: [] });
+    await sleep(300);
+    check(!(await h.js(fits)), `${where} 굴 밖: ${await h.js(fits)}`);
+    if (GRAY && height === 844) await h.shot(path.join(GRAY, "out0.jpg"));
+    await h.tap("#next-cell");
+    await sleep(1600);
+    if (GRAY && height === 844) await h.shot(path.join(GRAY, "out1.jpg"));
+    await sleep(3800);
+    check(!(await h.js(fits)), `${where} 끝 문장: ${await h.js(fits)}`);
+    check((await h.js(`document.querySelectorAll("#out-lines p").length`)) === 3, `${where} 끝 문장 셋이 아님`);
+    check((await h.saved()).screen === "outside", "누르기 전에 끝 화면으로 넘어감");
+    if (GRAY) await h.shot(path.join(GRAY, `out2_${height}.jpg`));
+    await h.tap("#out");
+    await sleep(300);
+    check((await h.saved()).screen === "end", "눌러도 끝 화면이 안 뜸");
+    await h.restore({ v: V, screen: "end", at: Data.ORDER.length - 1, game: 1, logs: [] });
     await sleep(200);
     check(!(await h.js(fits)), `${where} 기록: ${await h.js(fits)}`);
     if (height === 667) await picture("S4");
@@ -192,10 +205,11 @@ async function main() {
     check((await h.saved()).logs[0].taps["벽"] === 1, "헛누름이 남지 않음");
   }
   const KEYS = ["ArrowUp", "ArrowRight", "ArrowDown", "ArrowLeft"];
-  for (let i = 0; i < Data.ROUTE.length; i++) {
-    const id = Data.ROUTE[i], L = Rules.level(id);
+  for (let i = 0; i < Data.ORDER.length; i++) {
+    const id = Data.ORDER[i], L = Rules.level(id);
     const answer = Solve.explore(L).path;
     const run = Record.open(L);
+    let held = false;
     for (let n = 0; n < answer.length; n++) {
       const a = answer[n], code = Record.encode(L, run.s, a);
       const dir = "URDL".indexOf(code);
@@ -212,6 +226,12 @@ async function main() {
       }
       Record.apply(L, run, code);
       await sleep(n === answer.length - 1 ? 420 : 750);
+      // 방울이를 안는 장면: 끝날 때까지 기다림
+      if (id === "cat" && run.s.held && !held) {
+        held = true;
+        check(await h.js(`!document.querySelector("#scene").hidden`), "안는 장면의 말이 없음");
+        await sleep(3800);
+      }
       if (n === Math.floor(answer.length / 2)) {
         const look = `[...document.querySelectorAll("#board .piece")].map((p) => p.style.transform).join("|")`;
         const before = await h.js(look);
@@ -227,18 +247,79 @@ async function main() {
     const log = data.logs.find((l) => l.room === id);
     check(log && log.done, `${id} 판이 끝나지 않음`);
     check(log && log.acts.length === answer.length, `${id} 판의 둔 수가 다름 (${log && log.acts.length} / ${answer.length})`);
-    if (data.screen === "cat") { await h.tap("#cat"); await sleep(150); await h.tap("#cat"); await sleep(500); }
     console.log(`${id} 판 끝: ${log && log.done ? "됨" : "안 됨"}`);
   }
+  check((await h.saved()).screen === "outside", "굴 밖 화면이 안 뜸");
+  await h.key("ArrowRight", "ArrowRight");
+  await sleep(5600);
+  await h.key("Space", " ");
+  await sleep(300);
   const data = await h.saved();
   check(data.screen === "end", "기록 화면이 안 뜸");
+  check((await h.js(`[...document.querySelectorAll("#end-ring circle")].filter((c) => c.getAttribute("fill") === "#ffe4a3").length`)) === 14, "고리의 점 열넷이 다 차지 않음");
+  if (GRAY) await h.shot(path.join(GRAY, "end.jpg"));
   await h.tapText("#end", "기록 복사");
   await sleep(500);
   const after = await h.js(`document.querySelector("#end .done").textContent + "|" + (document.querySelector("#end textarea") ? "상자" : "")`);
   check(after.startsWith("복사했어요") || after.endsWith("상자"), "복사 뒤에 아무것도 안 뜸");
   const report = Record.report(data);
-  check(JSON.parse(report.split("\n")[0]).rooms.length === Data.ROUTE.length, "기록의 판 수가 다름");
+  check(JSON.parse(report.split("\n")[0]).rooms.length === Data.ORDER.length, "기록의 판 수가 다름");
   console.log(`복사: ${after.startsWith("복사했어요") ? "클립보드" : "상자"}`);
+
+  // 안는 장면: 눌러서 넘기면 그 누름은 수가 되지 않고, 도중에 껐다 켜면 안은 뒤에서 이어진다
+  {
+    const L = Rules.level("cat"), before = Record.open(L);
+    let pickup = null;
+    for (const a of Solve.explore(L).path) {
+      const code = Record.encode(L, before.s, a);
+      const probe = Record.replay(L, [...before.acts, code]);
+      if (probe.s.held) { pickup = { a, code }; break; }
+      Record.apply(L, before, code);
+    }
+    const seed = () => ({ ...fresh, screen: "room", at: Data.ORDER.indexOf("cat"), logs: [{ ...Record.newLog("cat", 1), acts: [...before.acts] }] });
+    const n = before.acts.length + 1;
+    const pick = async (wait) => {
+      await h.restore(seed());
+      await h.tapText("#start", "이어서 하기");
+      await sleep(400);
+      const [x, y] = await h.cellPoint(pickup.a[1], L.W);
+      await h.tapAt(x, y);
+      await sleep(wait);
+    };
+    const count = async () => (await h.saved()).logs[0].acts.length;
+    const held = `document.querySelector("#board .me").classList.contains("holding")`;
+    for (const [width, height] of [[390, 844], [375, 667]]) {
+      await h.size(width, height);
+      await pick(350);
+      if (height === 844) await picture("S5");
+      await sleep(1200);
+      check(!(await h.js(fits)), `${height} 안는 장면: ${await h.js(fits)}`);
+      if (GRAY) await h.shot(path.join(GRAY, `scene_${height}.jpg`));
+      await sleep(2800);
+      if (GRAY) await h.shot(path.join(GRAY, `scene_after_${height}.jpg`));
+    }
+    await h.size(390, 844);
+    for (const where of ["#b-wait", "#board"]) {
+      await pick(500);
+      await h.tap(where);
+      await sleep(700);
+      check((await count()) === n, `장면을 넘기는 누름이 수가 됨 (${where})`);
+      check((await h.js(`document.querySelectorAll("#scene-lines p").length`)) === 2, `넘긴 뒤 두 문장이 없음 (${where})`);
+    }
+    await h.tap("#b-wait");
+    await sleep(700);
+    check((await count()) === n + 1, "장면 뒤에 단추가 안 먹음");
+    await h.tap("#b-undo"); await sleep(400);
+    await h.tap("#b-undo"); await sleep(400);
+    check(!(await h.js(held)), "무르기로 안기 전에 못 감");
+    check((await h.js(`document.querySelector("#b-whistle").dataset.mode`)) === "whistle", "무른 뒤 휘파람이 안 돌아옴");
+    await pick(500);
+    await h.open();
+    await h.tapText("#start", "이어서 하기");
+    await sleep(400);
+    check(await h.js(held), "장면 도중에 껐다 켜면 안은 상태가 아님");
+    check(await h.js(`document.querySelector("#scene").hidden`), "껐다 켠 뒤 장면이 다시 나옴");
+  }
 
   // 시험 메뉴: ?dev 없이는 안 보이고, 있으면 방을 고를 수 있고 저장에 섞이지 않는다
   await h.restore(fresh);
@@ -246,7 +327,7 @@ async function main() {
   const kept = await h.js(`localStorage.getItem("hushbell")`);
   await h.open("?dev");
   await sleep(300);
-  check(await h.js(`document.querySelectorAll("#dev button").length === ${Object.keys(Data.ROOMS).length + 2}`), "시험 메뉴의 단추 수");
+  check(await h.js(`document.querySelectorAll("#dev button").length === ${Object.keys(Data.ROOMS).length + 3}`), "시험 메뉴의 단추 수");
   for (const no of Object.keys(Data.ROOMS)) {
     await h.tapText("#dev", no);
     await sleep(200);
@@ -256,6 +337,10 @@ async function main() {
     check(await h.js(`document.querySelectorAll("#board .hint > *").length > 0`), `?dev ${no}: 다음 한 수가 안 보임`);
     if (GRAY && no === "6") await h.shot(path.join(GRAY, "dev.jpg"));
   }
+  await h.tap("#dev button:nth-last-child(3)");
+  await sleep(300);
+  check(!(await h.js(fits)), `?dev 고양이 방: ${await h.js(fits)}`);
+  await h.tapText("#dev", "1");
   await h.tap("#dev button:nth-last-child(2)");
   await sleep(300);
   check(await h.js(`!!document.querySelector("#number svg")`), "방울이 켜지지 않음");

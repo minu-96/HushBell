@@ -22,14 +22,15 @@
 
   // 판의 이름: 방 번호, 방울을 달고 다시 지나면 뒤에 b
   const ORDER = ["1", "2", "3", "4", "5", "6", "7", "8", "cat", "3b", "5b", "6b", "8b", "7b"];
-  // 지금 화면에서 지나는 판. 고양이 방과 방울 방 나머지는 DEV-005에서 ORDER로 바꾼다.
-  // 8번과 3b 사이에는 고양이 방의 말만 나온다
-  const ROUTE = ["1", "2", "3", "4", "5", "6", "7", "8", "3b"];
 
-  const TIME = { walk: 120, wave: 150, lean: 50, ears: 150, door: 80, caught: 600, idleHint: 8000, waveStay: 500, clear: 400, dot: 300, clue: 300, peek: 500, hold: 1.5 };
+  const TIME = { walk: 120, wave: 150, lean: 50, ears: 150, door: 80, caught: 600, idleHint: 8000, waveStay: 500, clear: 400, dot: 300, clue: 300, peek: 500, hold: 1.5,
+    // 방울이를 안는 장면(합쳐 4초 안): 찾았다 → 돌이 쌓임 → 두 문장
+    found: 1000, stones: 1200, held: 1600,
+    // 굴 밖: 한 걸음 뒤의 고요, 문장 사이
+    after: 1000, sentence: 1500 };
   const SWIPE = 24;
 
-  const api = { SIZE, THROW, ROOMS, CAT, ORDER, ROUTE, TIME, SWIPE };
+  const api = { SIZE, THROW, ROOMS, CAT, ORDER, TIME, SWIPE };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.Data = api;
 })(typeof self === "object" ? self : this);

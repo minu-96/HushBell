@@ -43,7 +43,10 @@
     return { W, H, tile, nb, S, E, C, enemies, plates, doors, stones: def.stones || 0, bell, whistle: def.whistle !== false && !bell, memo: new Map() };
   }
 
+  // "cat"은 고양이 방: 방울이 칸(C)에 올라서면 안는다. 안기 전에는 나가는 곳에 못 들어가고,
+  // 안은 뒤(s.held)부터 걷기에 방울 소리가 난다
   function level(id) {
+    if (id === "cat") return parse({ map: Data.CAT });
     const bell = id.endsWith("b");
     return parse(Data.ROOMS[parseInt(id, 10)], { bell });
   }
@@ -56,6 +59,9 @@
     if (isDoor(L.tile[c])) return !!((open >> L.doors.indexOf(c)) & 1);
     return true;
   }
+
+  // 내가 그 칸으로 걸어 들어갈 수 있는가
+  const walkable = (L, s, c) => free(L, s.open, c) && !(L.C >= 0 && !s.held && c === L.E);
 
   // from에서 걸어서 몇 칸인지. 못 가면 -1
   function dist(L, open, from) {
@@ -112,6 +118,7 @@
   function start(L) {
     const s = { p: L.S, e: L.enemies.map((e) => ({ p: e.start, t: -1, d: 1, why: "" })), n: L.stones, open: 0 };
     s.open = doorsOf(L, s);
+    if (L.C >= 0) s.held = false;
     return s;
   }
 
@@ -132,10 +139,10 @@
     const out = [];
     for (let k = 0; k < 4; k++) {
       const c = L.nb[s.p][k];
-      if (c >= 0 && free(L, s.open, c)) out.push(["m", c]);
+      if (c >= 0 && walkable(L, s, c)) out.push(["m", c]);
     }
     out.push(["w"]);
-    if (L.whistle) out.push(["h"]);
+    if (L.whistle && !s.held) out.push(["h"]);
     if (s.n > 0) for (const c of throwCells(L, s)) out.push(["s", c]);
     return out;
   }
@@ -147,7 +154,7 @@
     if (a[0] === "m") {
       const t = L.tile[a[1]];
       if (t === "~") return { cell: a[1], size: Data.SIZE.gravel, kind: "gravel" };
-      if (L.bell && t !== ",") return { cell: a[1], size: Data.SIZE.bell, kind: "bell" };
+      if ((L.bell || s.held) && t !== ",") return { cell: a[1], size: Data.SIZE.bell, kind: "bell" };
     }
     return null;
   }
@@ -220,6 +227,7 @@
 
     const z = { p, e, n, open: s.open };
     z.open = doorsOf(L, z);
+    if (L.C >= 0) z.held = s.held || p === L.C;
     return { end: null, s: z, sound, heard, moves, arrived, blocked };
   }
 
@@ -230,9 +238,9 @@
   }
 
   // 같은 상태인지 가르는 값
-  const key = (s) => `${s.p},${s.n},${s.open},${s.e.map((x) => `${x.p}:${x.t}:${x.d}`).join(",")}`;
+  const key = (s) => `${s.p},${s.n},${s.open},${s.e.map((x) => `${x.p}:${x.t}:${x.d}`).join(",")}${s.held ? "+" : ""}`;
 
-  const api = { parse, level, start, actions, step, preview, soundOf, throwCells, reach, dist, path, free, doorsOf, key };
+  const api = { parse, level, start, actions, step, preview, soundOf, throwCells, reach, dist, path, free, walkable, doorsOf, key };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.Rules = api;
 })(typeof self === "object" ? self : this);
