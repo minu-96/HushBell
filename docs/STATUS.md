@@ -1,20 +1,20 @@
 # 진행 현황: 쉿, 방울아
 
-마지막 작업: 2026-12-30 / Claude Code (Sonnet 5.6) / v1 / 도구 설치와 승인
+마지막 작업: 2026-12-30 / Claude Code (Sonnet 5.6) / v1 / DEV-001
 
 ## 지금
 
 - 연결: 전부
 - 잠금: 켬
 - 단계: 5 시험판
-- 진행 중: DEV-001. 고칠 파일: src/rules.js, src/data.js, src/record.js, tests/
-- 다음에 할 일 1개: DEV-001
+- 진행 중: DEV-002. 고칠 파일: src/solve.js, tools/table.js, tests/solve.test.js, docs/balance/
+- 다음에 할 일 1개: DEV-002
 - 결정 방식: 묻기
 - 합치기: 차수가 끝날 때 `main`에 한 번. 지금은 사용자가 v1에만 푸시하라고 함. PR과 배포는 하지 않음
 
 ## 기다리는 것
 
-- 사용자의 결정: 없음
+- 사용자의 결정: 들은 자리가 닫힌 문 칸이 되면 문 앞에서 기다림(지금, 받은 코드) / 잊음(기획 문장을 그렇게 읽을 때). 최소 수는 둘 다 같음
 - 받을 리소스: 없음
 
 ## 건드리면 안 되는 것
@@ -52,7 +52,7 @@
 
 | 문서 | 제목 | 상태 | 기획 | 앞서 끝나야 할 것 |
 |---|---|---|---|---|
-| DEV-001 | 규칙, 방 자료, 되짚기, 시험 | 작업 전 | PLAY-02, PLAY-05, RISK-02, RISK-07, MAKE-02, MAKE-06 | 없음 |
+| DEV-001 | 규칙, 방 자료, 되짚기, 시험 | 완료 | PLAY-02, PLAY-05, RISK-02, RISK-07, MAKE-02, MAKE-06 | 없음 |
 | DEV-002 | 푸는 코드, 재는 표, 배움 순서표 | 작업 전 | SPACE-03, RISK-03, TELL-02 | DEV-001 |
 | DEV-003 | 화면. 1~4번과, 3번을 방울을 달고 (재미 관문) | 작업 전 | TELL-01, TELL-02, TELL-03, TELL-06, TELL-07, PLAY-02, PLAY-05, SPACE-03, RISK-02, RISK-03, RISK-04, RISK-07, DRIVE-01, STORY-01, MAKE-01, MAKE-02, MAKE-06 | DEV-001, DEV-002 |
 
