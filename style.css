@@ -69,6 +69,11 @@ nav { width: 100%; padding: 0 12px 8px; display: flex; flex-direction: column; g
 .low { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 120px; }
 .wide { flex: 1; }
 
+/* 시험 메뉴 (?dev). 판 높이가 줄지 않게 위쪽 띠에 겹친다 */
+#dev { position: absolute; top: 0; left: 0; right: 0; height: 40px; display: flex; gap: 2px; padding: 0 2px; z-index: 1; background: #14110f; }
+#dev button { flex: 1; min-width: 0; min-height: 40px; display: grid; place-items: center; border-radius: 8px; font-size: 16px; }
+.hint { fill: none; stroke: #7fe3ff; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
+
 #menu { position: absolute; inset: 0; background: rgba(10, 8, 7, 0.94); display: grid; place-items: center; padding: 24px; z-index: 2; }
 
 /* 판 */
@@ -89,10 +94,12 @@ nav { width: 100%; padding: 0 12px 8px; display: flex; flex-direction: column; g
 .plate.dip .top { animation: dip 0.35s ease; }
 @keyframes dip { 40% { transform: scale(0.86); } }
 .kin > .body { transition: transform 0.05s; }
+.kin.stomp > .body { animation: stomp 0.15s linear 2; }
+@keyframes stomp { 50% { transform: translateY(-7px); } }
 .lit { fill: #ffe4a3; opacity: 0.26; }
 .faint { fill: #ffe4a3; opacity: 0.45; }
 .ripple { fill: none; stroke: #ffe4a3; stroke-width: 5; transform-box: fill-box; transform-origin: center; }
-.ripple.go { animation: ripple 0.65s ease-out forwards; }
+.ripple.go { animation: ripple 0.65s ease-out both; }
 @keyframes ripple { from { transform: scale(0.25); opacity: 1; } 60% { opacity: 1; } to { transform: scale(1.25); opacity: 0; } }
 .mark { fill: none; stroke: #ffe4a3; stroke-width: 3; opacity: 0.55; }
 .trail { fill: none; stroke: #c9b7ee; stroke-width: 9; stroke-linecap: round; stroke-dasharray: 6 18; opacity: 0.95; }
@@ -108,5 +115,13 @@ nav { width: 100%; padding: 0 12px 8px; display: flex; flex-direction: column; g
 .glow { fill: #ffd98a; transform-box: fill-box; transform-origin: center; animation: glow 0.4s ease-out forwards; }
 @keyframes glow { from { transform: scale(0.3); opacity: 0.9; } to { transform: scale(6); opacity: 0; } }
 .newdot { animation: flash 0.3s linear 1; }
+/* 도는 길: 옅은 실선 */
+.route { opacity: 0.35; }
+.route polyline { fill: none; stroke: #a893d6; stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
+.route circle { fill: #a893d6; }
+/* 방울이의 자취 */
+.clue { animation: fade 0.3s ease; }
+.hair path { fill: none; stroke: #e8b36a; stroke-width: 2.5; stroke-linecap: round; }
+.paw { fill: #e8b36a; }
 .blink .eyes { animation: blink 0.35s linear 1; }
 @keyframes blink { 40%, 60% { opacity: 0; } }

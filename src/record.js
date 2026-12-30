@@ -70,7 +70,8 @@
 
   // ---- 저장. 판마다 둔 것의 목록만 남기고, 상태는 다시 풀어 얻는다
   const KEY = "hushbell";
-  const VERSION = 1;
+  // 2: 지나는 판의 차례가 바뀜 (DEV-004)
+  const VERSION = 2;
   const fresh = () => ({ v: VERSION, screen: "start", at: 0, game: 1, logs: [] });
   const newLog = (room, game) => ({ game, room, acts: [], ms: 0, hidden: 0, first: "", firstMs: 0, taps: {}, done: false });
 

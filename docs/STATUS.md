@@ -7,8 +7,8 @@
 - 연결: 전부
 - 잠금: 켬
 - 단계: 6 나머지 기획. 재미 관문 통과 (2026-12-30, '있었다'). 다섯 모듈까지 승인받음 (2026-12-30)
-- 진행 중: DEV-004 (Claude Sonnet 5.6) — src/data.js, src/record.js, src/view.js, src/solve.js, style.css, tools/shoot.js
-- 다음에 할 일 1개: DEV-004, DEV-005를 차례로 만들기 (승인 2026-12-30). DEV-005에서 멈춤
+- 진행 중: DEV-005 (Claude Sonnet 5.6) — src/rules.js, src/data.js, src/view.js, src/text.js, src/record.js, index.html, style.css, tests/, tools/shoot.js, docs/style-guide.md
+- 다음에 할 일 1개: DEV-005 만들고 1차 끝에서 멈추기
 - 결정 방식: 묻기
 - 합치기: 차수가 끝날 때 `main`에 한 번. 지금은 사용자가 v1에만 푸시하라고 함. PR과 배포는 하지 않음
 
@@ -30,7 +30,7 @@
 
 | 차수 | 끝났다고 보는 모습 | 상태 |
 |---|---|---|
-| 1차 | 임시 그림으로 첫 방부터 굴 밖까지 갈 수 있음 | DEV-001~005. 관문 통과, 다음은 DEV-004 |
+| 1차 | 임시 그림으로 첫 방부터 굴 밖까지 갈 수 있음 | DEV-001~005. 관문 통과, 다음은 DEV-005 |
 | 2차 | 처음 보는 사람이 묻지 않고 굴 밖까지 갈 수 있음 | 시작 전 |
 | 3차 | 임시 그림과 소리가 남아 있지 않음 | 할지는 2차 뒤에 정함 |
 
@@ -57,7 +57,7 @@
 | DEV-001 | 규칙, 방 자료, 되짚기, 시험 | 완료 | PLAY-02, PLAY-05, RISK-02, RISK-07, MAKE-02, MAKE-06 | 없음 |
 | DEV-002 | 푸는 코드, 재는 표, 배움 순서표 | 완료 | SPACE-03, RISK-03, TELL-02 | DEV-001 |
 | DEV-003 | 화면. 1~4번과, 3번을 방울을 달고 (재미 관문) | 테스트 필요 | TELL-01, TELL-02, TELL-03, TELL-06, TELL-07, PLAY-02, PLAY-05, SPACE-03, RISK-02, RISK-03, RISK-04, RISK-07, DRIVE-01, STORY-01, MAKE-01, MAKE-02, MAKE-06 | DEV-001, DEV-002 |
-| DEV-004 | 5~8번과 도는귀 | 작업 전 | SPACE-03, RISK-02, RISK-03, RISK-07, PLAY-02, TELL-02, TELL-05, DRIVE-01, STORY-01, STORY-04, MAKE-06 | DEV-003 |
+| DEV-004 | 5~8번과 도는귀 | 완료 | SPACE-03, RISK-02, RISK-03, RISK-07, PLAY-02, TELL-02, TELL-05, DRIVE-01, STORY-01, STORY-04, MAKE-06 | DEV-003 |
 | DEV-005 | 고양이 방, 방울을 단 나머지 네 방, 끝 | 작업 전 | SPACE-03, PLAY-02, RISK-02, RISK-03, TELL-01, TELL-02, DRIVE-01, STORY-01, STORY-04, MAKE-06 | DEV-004 |
 
 ## 테스트 필요

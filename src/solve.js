@@ -9,8 +9,8 @@
   const LUCK_GAMES = 2000;
 
   // 가장 짧은 답, 상태 수, 막다른 비율. ban(a, L)이 참인 수는 두지 않는다
-  function explore(L, { ban, cap = CAP } = {}) {
-    const s0 = Rules.start(L);
+  function explore(L, { ban, cap = CAP, from } = {}) {
+    const s0 = from || Rules.start(L);
     const id = new Map([[Rules.key(s0), 0]]);
     const states = [s0], depth = [0], parent = [-1], act = [null], prev = [[]], wins = [];
     let min = -1;

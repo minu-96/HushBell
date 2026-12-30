@@ -1,5 +1,5 @@
 // 화면 없는 Chrome으로 index.html을 열어 확인하고 기준 화면을 찍는다: node tools/shoot.js
-// 두 화면 크기에서 콘솔 오류와 스크롤을 보고, 다섯 판을 손가락·밀기·자판으로 끝까지 둔다
+// 두 화면 크기에서 콘솔 오류와 스크롤을 보고, 모든 판을 손가락·밀기·자판으로 끝까지 둔다
 // 둔 수는 찍지도 출력하지도 않는다 (방의 답이 보이지 않게)
 "use strict";
 const fs = require("node:fs");
@@ -60,7 +60,7 @@ function helpers({ send }) {
     await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 2, mobile: true });
     await send("Emulation.setTouchEmulationEnabled", { enabled: true });
   };
-  const open = async () => { await send("Page.navigate", { url: PAGE }); await sleep(500); };
+  const open = async (query = "") => { await send("Page.navigate", { url: PAGE + query }); await sleep(500); };
   const restore = async (data) => {
     await open();
     await js(`localStorage.setItem("hushbell", ${JSON.stringify(JSON.stringify(data))})`);
@@ -116,15 +116,19 @@ const fits = `(() => {
   return out.join(", ");
 })()`;
 
-const fresh = { v: 1, screen: "start", at: 0, game: 1, logs: [] };
-const roomSave = (index) => ({ v: 1, screen: "room", at: index, game: 1, logs: [] });
+const STAGE = "DEV-004";
+// 흑백 확인용 그림은 저장소 밖에 둔다
+const GRAY = process.env.GRAY;
+const V = Record.fresh().v;
+const fresh = Record.fresh();
+const roomSave = (index) => ({ v: V, screen: "room", at: index, game: 1, logs: [] });
 
 async function main() {
   fs.mkdirSync(LOOK, { recursive: true });
   const browser = await launch();
   const h = helpers(browser);
   const picture = async (name) => {
-    const after = path.join(LOOK, `${name}_DEV-003_after.jpg`), ref = path.join(LOOK, `${name}_ref.jpg`);
+    const after = path.join(LOOK, `${name}_${STAGE}_after.jpg`), ref = path.join(LOOK, `${name}_ref.jpg`);
     await h.shot(after);
     if (!fs.existsSync(ref)) fs.copyFileSync(after, ref);
   };
@@ -136,14 +140,21 @@ async function main() {
     const where = `${width}×${height}`;
     check(!(await h.js(fits)), `${where} 시작: ${await h.js(fits)}`);
     if (height === 844) await picture("S3");
-    for (let i = 0; i < Data.GATE.length; i++) {
+    for (let i = 0; i < Data.ROUTE.length; i++) {
       await h.restore(roomSave(i));
       await h.tapText("#start", "이어서 하기");
       await sleep(300);
       const bad = await h.js(fits);
-      check(!bad, `${where} ${Data.GATE[i]}: ${bad}`);
-      if (height === 844 && Data.GATE[i] === "3") await picture("S1");
-      if (height === 844 && Data.GATE[i] === "4") {
+      check(!bad, `${where} ${Data.ROUTE[i]}: ${bad}`);
+      if (height === 844 && Data.ROUTE[i] === "3") await picture("S1");
+      if (height === 844 && GRAY && ["5", "6", "7", "8"].includes(Data.ROUTE[i])) {
+        await h.shot(path.join(GRAY, `room${Data.ROUTE[i]}.jpg`));
+        await h.js(`document.documentElement.style.filter = "grayscale(1)"`);
+        await sleep(100);
+        await h.shot(path.join(GRAY, `room${Data.ROUTE[i]}_gray.jpg`));
+        await h.js(`document.documentElement.style.filter = ""`);
+      }
+      if (height === 844 && Data.ROUTE[i] === "4") {
         const [x, y] = await h.at("#b-whistle");
         await h.touch("touchStart", x, y);
         await sleep(400);
@@ -158,16 +169,16 @@ async function main() {
       const menu = await h.js(fits);
       check(!menu, `${where} 메뉴: ${menu}`);
     }
-    await h.restore({ v: 1, screen: "cat", at: 4, game: 1, logs: [] });
+    await h.restore({ v: V, screen: "cat", at: Data.ROUTE.length - 1, game: 1, logs: [] });
     await h.tapText("#start", "이어서 하기");
     for (let i = 0; i < 2; i++) { await sleep(200); check(!(await h.js(fits)), `${where} 방울이: ${await h.js(fits)}`); if (i === 0) await h.tap("#cat"); }
-    await h.restore({ v: 1, screen: "end", at: 4, game: 1, logs: [] });
+    await h.restore({ v: V, screen: "end", at: Data.ROUTE.length - 1, game: 1, logs: [] });
     await sleep(200);
     check(!(await h.js(fits)), `${where} 기록: ${await h.js(fits)}`);
     if (height === 667) await picture("S4");
   }
 
-  // 2. 가장 짧은 답으로 다섯 판을 끝까지: 1번은 자판, 2번은 밀기, 나머지는 누르기. 3번 가운데에서 껐다 켠다
+  // 2. 가장 짧은 답으로 모든 판을 끝까지: 1번은 자판, 2번은 밀기, 나머지는 누르기. 판마다 가운데에서 껐다 켠다
   await h.size(390, 844);
   await h.restore(fresh);
   await h.tapText("#start", "들어가기");
@@ -181,8 +192,8 @@ async function main() {
     check((await h.saved()).logs[0].taps["벽"] === 1, "헛누름이 남지 않음");
   }
   const KEYS = ["ArrowUp", "ArrowRight", "ArrowDown", "ArrowLeft"];
-  for (let i = 0; i < Data.GATE.length; i++) {
-    const id = Data.GATE[i], L = Rules.level(id);
+  for (let i = 0; i < Data.ROUTE.length; i++) {
+    const id = Data.ROUTE[i], L = Rules.level(id);
     const answer = Solve.explore(L).path;
     const run = Record.open(L);
     for (let n = 0; n < answer.length; n++) {
@@ -200,16 +211,17 @@ async function main() {
         await h.tapAt(x, y);
       }
       Record.apply(L, run, code);
-      await sleep(750);
-      if (id === "3" && n === Math.floor(answer.length / 2)) {
+      await sleep(n === answer.length - 1 ? 420 : 750);
+      if (n === Math.floor(answer.length / 2)) {
         const look = `[...document.querySelectorAll("#board .piece")].map((p) => p.style.transform).join("|")`;
         const before = await h.js(look);
         await h.open();
         await h.tapText("#start", "이어서 하기");
         await sleep(300);
-        check((await h.js(look)) === before, "껐다 켠 뒤의 자리가 다름");
+        check((await h.js(look)) === before, `${id} 판: 껐다 켠 뒤의 자리가 다름`);
       }
     }
+    if (GRAY) await h.shot(path.join(GRAY, `leave${id}.jpg`));
     await sleep(1600);
     const data = await h.saved();
     const log = data.logs.find((l) => l.room === id);
@@ -225,8 +237,29 @@ async function main() {
   const after = await h.js(`document.querySelector("#end .done").textContent + "|" + (document.querySelector("#end textarea") ? "상자" : "")`);
   check(after.startsWith("복사했어요") || after.endsWith("상자"), "복사 뒤에 아무것도 안 뜸");
   const report = Record.report(data);
-  check(JSON.parse(report.split("\n")[0]).rooms.length === Data.GATE.length, "기록의 판 수가 다름");
+  check(JSON.parse(report.split("\n")[0]).rooms.length === Data.ROUTE.length, "기록의 판 수가 다름");
   console.log(`복사: ${after.startsWith("복사했어요") ? "클립보드" : "상자"}`);
+
+  // 시험 메뉴: ?dev 없이는 안 보이고, 있으면 방을 고를 수 있고 저장에 섞이지 않는다
+  await h.restore(fresh);
+  check(!(await h.js(`!!document.querySelector("#dev")`)), "?dev 없이 시험 메뉴가 보임");
+  const kept = await h.js(`localStorage.getItem("hushbell")`);
+  await h.open("?dev");
+  await sleep(300);
+  check(await h.js(`document.querySelectorAll("#dev button").length === ${Object.keys(Data.ROOMS).length + 2}`), "시험 메뉴의 단추 수");
+  for (const no of Object.keys(Data.ROOMS)) {
+    await h.tapText("#dev", no);
+    await sleep(200);
+    check(!(await h.js(fits)), `?dev ${no}: ${await h.js(fits)}`);
+    await h.tap("#dev button:last-child");
+    await sleep(1500);
+    check(await h.js(`document.querySelectorAll("#board .hint > *").length > 0`), `?dev ${no}: 다음 한 수가 안 보임`);
+    if (GRAY && no === "6") await h.shot(path.join(GRAY, "dev.jpg"));
+  }
+  await h.tap("#dev button:nth-last-child(2)");
+  await sleep(300);
+  check(await h.js(`!!document.querySelector("#number svg")`), "방울이 켜지지 않음");
+  check((await h.js(`localStorage.getItem("hushbell")`)) === kept, "시험 메뉴가 저장을 건드림");
 
   // 3. 1번 방에서 잡힘, 무르기, 처음부터, 자판, 8초 뒤 숨 쉬는 칸
   await h.restore(roomSave(0));

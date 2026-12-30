@@ -9,14 +9,18 @@
   const WALK = "URDL";
   const $ = (s) => document.querySelector(s);
 
+  // 시험 메뉴(?dev)에서 한 것은 저장과 기록에 섞지 않는다
+  const DEV = /[?&]dev\b/.test(window.location.search);
+  let forced = null; // 시험 메뉴에서 고른 판
   let storage = null;
-  try { storage = window.localStorage; } catch (e) { storage = null; }
+  try { storage = DEV ? null : window.localStorage; } catch (e) { storage = null; }
   let data = Record.load(storage);
 
   let L = null, run = null, log = null, roomId = "";
   let busy = false, queued = null, aim = false, preview = null, generation = 0, skip = null;
   let cell = 54, last = performance.now(), idleTimer = 0;
   const view = { me: null, kin: [], layers: {}, doors: [], plates: [] };
+  const current = () => forced || Data.ROUTE[data.at];
 
   // ---- 작은 도구
   function el(tag, attrs = {}, parent) {
@@ -52,6 +56,7 @@
     undo: '<path d="M11 7 5 13l6 6"/><path d="M5 13h11a7 7 0 0 1 0 14h-3"/>',
     restart: '<path d="M22 14a8 8 0 1 1-3-6"/><path d="M19 3v6h-6"/>',
     menu: '<path d="M5 8h18M5 14h18M5 20h18"/>',
+    hint: '<path d="M10 19c-3-2-4-5-4-7a8 8 0 0 1 16 0c0 2-1 5-4 7v3h-8z"/><path d="M11 26h6"/>',
     bell: '<path d="M7 20h14l-2-3v-5a5 5 0 0 0-10 0v5z"/><path d="M12 23a2 2 0 0 0 4 0"/>',
   };
   const icon = (name, size = 28) =>
@@ -141,9 +146,34 @@
       const e = el("g", { class: `ears ${cls}` }, body);
       ear(e, 29, 24, 13, 24, -16); ear(e, 71, 24, 13, 24, 16);
     }
-    el("ellipse", { cx: 50, cy: 66, rx: 40, ry: kind === "R" ? 22 : 30, fill: "#0b0a12", stroke: "#a996d8", "stroke-width": 4 }, body);
-    el("ellipse", { cx: 50, cy: 70, rx: 6, ry: 4, fill: "#a996d8" }, body);
+    if (kind === "R") {
+      // 도는귀: 마르고, 뾰족한 앞과 코가 가는 쪽으로 기운다. 그림은 위를 볼 때의 것
+      const lean = el("g", { class: "lean" }, body);
+      el("path", { d: "M50 18C58 32 72 50 71 65C70 84 30 84 29 65C28 50 42 32 50 18z", fill: "#0b0a12", stroke: "#a996d8", "stroke-width": 4, "stroke-linejoin": "round" }, lean);
+      el("path", { d: "M38 56q12 7 24 0M36 67q14 8 28 0", fill: "none", stroke: "#6f5f99", "stroke-width": 3, "stroke-linecap": "round" }, lean);
+      el("ellipse", { cx: 50, cy: 33, rx: 5, ry: 4, fill: "#a996d8" }, lean);
+    } else {
+      el("ellipse", { cx: 50, cy: 66, rx: 40, ry: 30, fill: "#0b0a12", stroke: "#a996d8", "stroke-width": 4 }, body);
+      el("ellipse", { cx: 50, cy: 70, rx: 6, ry: 4, fill: "#a996d8" }, body);
+    }
     return node;
+  }
+
+  const toward = (from, to) => (Y(to) < Y(from) ? 0 : X(to) > X(from) ? 90 : Y(to) > Y(from) ? 180 : 270);
+
+  function lean(node, deg) {
+    const [dx, dy] = [[0, -1], [1, 0], [0, 1], [-1, 0]][deg / 90];
+    node.querySelector(".lean").setAttribute("transform", `translate(${dx * 6} ${dy * 6}) rotate(${deg} 50 58)`);
+  }
+
+  // 도는 길: 바닥에 옅은 실선, 끝에 마디. 들은 자리의 점선과 다른 모양
+  function drawRoutes(g) {
+    for (const e of L.enemies) {
+      if (!e.route) continue;
+      const path = el("g", { class: "route" }, g);
+      el("polyline", { points: e.route.map((c) => center(c).join(",")).join(" ") }, path);
+      for (const c of [e.route[0], e.route[e.route.length - 1]]) el("circle", { cx: X(c) + 50, cy: Y(c) + 50, r: 14 }, path);
+    }
   }
 
   function buildBoard() {
@@ -152,9 +182,11 @@
     board.setAttribute("viewBox", `0 0 ${L.W * 100} ${L.H * 100}`);
     view.doors = []; view.plates = [];
     drawTiles(el("g", {}, board));
+    drawRoutes(el("g", {}, board));
     for (const name of ["faint", "lit", "marks", "fx"]) view.layers[name] = el("g", {}, board);
     const pieces = el("g", {}, board);
     view.kin = L.enemies.map((e) => drawKin(pieces, e.kind));
+    L.enemies.forEach((e, i) => { if (e.route) lean(view.kin[i], toward(e.route[0], e.route[1])); });
     view.me = drawMe(pieces);
     view.layers.top = el("g", {}, board);
     resize();
@@ -224,6 +256,7 @@
 
     const next = Rules.preview(L, s);
     for (const m of next.moves) {
+      if (L.enemies[m.i].route) lean(view.kin[m.i], toward(m.from, m.to));
       const [x, y] = center(m.to);
       // 발자국 둘. 발바닥 하나에 발가락 셋
       for (const [dx, dy] of [[-18, 30], [18, 12]]) {
@@ -373,7 +406,7 @@
     generation++;
     busy = false; queued = null; aim = false; preview = null;
     data.screen = "room";
-    roomId = Data.GATE[data.at];
+    roomId = current();
     log = data.logs.find((l) => l.game === data.game && l.room === roomId && !l.done);
     if (!log) { log = Record.newLog(roomId, data.game); data.logs.push(log); }
     L = Rules.level(roomId);
@@ -540,6 +573,12 @@
       }
       await wait(T.ears / speed);
     }
+    // 다른 큰귀에 막히면 제자리걸음
+    for (const i of r.blocked || []) {
+      view.kin[i].classList.remove("stomp");
+      void view.kin[i].getBoundingClientRect();
+      view.kin[i].classList.add("stomp");
+    }
     if (gen !== generation) return;
     if (r.end === "caught") return caught(before, r, gen);
 
@@ -585,21 +624,61 @@
     tick();
     log.done = true;
     const at = data.at;
-    if (at + 1 >= Data.GATE.length) data.screen = "end";
+    if (forced) return;
+    if (at + 1 >= Data.ROUTE.length) data.screen = "end";
     else {
       data.at = at + 1;
-      // 4번 다음에는 고양이 방의 말만 보여 주고 방울을 달고 간다
-      if (Data.GATE[at] === "4") data.screen = "cat";
+      // 8번 다음에는 고양이 방의 말만 보여 주고 방울을 달고 간다
+      if (Data.ROUTE[at] === "8") data.screen = "cat";
     }
+  }
+
+  // 방을 나갈 때 지나가듯 보이는 방울이의 자취. 조작을 막지 않는다
+  const clues = {
+    // 멀리서 들리는 방울
+    3: () => wave(view.layers.top, L.W - 1, "bell", true),
+    // 바닥의 털
+    5: () => {
+      const [c] = trail(1);
+      const g = el("g", { class: "clue hair" }, view.layers.top);
+      for (const [dx, dy, turn] of [[30, 34, -20], [62, 26, 35], [46, 58, 8], [72, 66, -40], [28, 74, 55], [56, 80, -8]])
+        el("path", { d: "M-16 7Q-2-12 18-8", transform: `translate(${X(c) + dx} ${Y(c) + dy}) rotate(${turn})` }, g);
+    },
+    // 셋으로 겹쳐 오는 방울 소리
+    7: () => [0, 180, 360].forEach((delay) =>
+      wave(view.layers.top, L.W - 1, "bell", true).querySelectorAll(".ripple").forEach((n) => (n.style.animationDelay = `${delay}ms`))),
+    // 고양이 발자국. 발가락이 넷이라 큰귀의 것과 다르다
+    8: () => {
+      const cells = trail(4);
+      cells.forEach((c, i) => {
+        const g = el("g", { class: "clue paw", transform: `translate(${X(c) + 50} ${Y(c) + 50}) rotate(${toward(c, i ? cells[i - 1] : L.E)})` }, view.layers.top);
+        for (const [dx, dy] of [[-16, 18], [16, -18]]) {
+          el("ellipse", { cx: dx, cy: dy + 5, rx: 9, ry: 7 }, g);
+          for (const [tx, ty] of [[-11, -5], [-4, -10], [4, -10], [11, -5]]) el("circle", { cx: dx + tx, cy: dy + ty, r: 3.5 }, g);
+        }
+      });
+    },
+  };
+
+  // 나가는 곳에서 한 칸씩 멀어지는 칸들 (문은 모두 열린 것으로 봄)
+  function trail(length) {
+    const d = Rules.dist(L, (1 << L.doors.length) - 1, L.E);
+    const out = [];
+    for (let c = L.E, n = 1; n <= length; n++) {
+      c = L.nb[c].find((x) => x >= 0 && d[x] === n);
+      if (c === undefined) break;
+      out.push(c);
+    }
+    return out;
   }
 
   async function leaveRoom(gen) {
     const from = roomId;
     const [x, y] = center(L.E);
     el("circle", { class: "glow", cx: x, cy: y, r: 60 }, view.layers.top);
-    // 멀리서 들리는 방울 소리
-    if (from === "3") wave(view.layers.top, L.W - 1, "bell", true);
-    await wait(T.clear);
+    const clue = clues[from];
+    if (clue) clue();
+    await wait(clue ? T.clear + T.clue : T.clear);
     if (gen !== generation) return;
     drawRing(doneRooms(), true);
     await wait(T.dot);
@@ -608,7 +687,7 @@
     if (data.screen === "cat") return catScreen();
     // 다음 방이 먼저 어둡게 보인다
     $("#board").classList.add("peek");
-    L = Rules.level(Data.GATE[data.at]);
+    L = Rules.level(current());
     run = Record.open(L);
     buildBoard();
     drawState(run.s, { ms: 0 });
@@ -805,6 +884,41 @@
     }, T.idleHint);
   }
 
+  // ---- 시험 메뉴: 주소에 ?dev. 글 없이 번호와 그림만
+  function devMenu() {
+    const solver = document.createElement("script");
+    solver.src = "src/solve.js";
+    document.head.appendChild(solver);
+    const bar = document.createElement("div");
+    bar.id = "dev";
+    $("#app").appendChild(bar);
+    let bell = false, no = 1;
+    const go = () => { forced = `${no}${bell ? "b" : ""}`; log = null; data.logs = []; openRoom(false); };
+    for (const n of Object.keys(Data.ROOMS)) button(bar, n, () => { no = n; go(); });
+    const toggle = button(bar, "", () => { bell = !bell; toggle.classList.toggle("on", bell); go(); });
+    toggle.innerHTML = icon("bell", 20);
+    button(bar, "", devHint).innerHTML = icon("hint", 20);
+  }
+
+  // 지금 상태에서 가장 짧은 길의 다음 한 수를 그림으로
+  function devHint() {
+    if (busy || data.screen !== "room" || !window.Solve) return;
+    const best = window.Solve.explore(L, { from: run.s }).path;
+    clear("top");
+    if (!best) return;
+    const [kind, c] = best[0];
+    const g = el("g", { class: "hint" }, view.layers.top);
+    const [px, py] = center(run.s.p);
+    if (kind === "w") for (const dx of [-14, 14]) el("path", { d: `M${px + dx} ${py - 24}v48` }, g);
+    if (kind === "h") for (const r of [46, 62]) el("circle", { cx: px, cy: py, r }, g);
+    if (kind === "m" || kind === "s") {
+      const [x, y] = center(c);
+      el("path", { d: `M${px} ${py}L${x} ${y}` }, g);
+      if (kind === "m") el("path", { d: "M-20 16L0-6l20 22", transform: `translate(${x} ${y}) rotate(${toward(run.s.p, c)})` }, g);
+      else el("path", { d: "M-22 18-28-4-10-22 18-24 30 0 16 20z", transform: `translate(${x} ${y})` }, g);
+    }
+  }
+
   // ---- 켜기
   label($("#b-wait"), "wait", Text.wait);
   label($("#b-undo"), "undo", Text.undo);
@@ -825,4 +939,5 @@
 
   if (data.screen === "end") endScreen();
   else startScreen();
+  if (DEV) devMenu();
 })();
